@@ -1,0 +1,70 @@
+import Icon from "../components/Icon";
+import { Badge, StatCard } from "../components/UI";
+import { MiniBarChart, MiniLineChart, LegendBars } from "../components/Charts";
+import { inr, CHART_COLORS } from "../lib/utils";
+
+export default function Dashboard({ ctx, navigate }) {
+  const { companies, employees, months, currentMonth, totalAdvancesAll, totalOutstanding, outstandingFor, grossFor } = ctx;
+
+  const outstandingByCompany = companies.map((c) => {
+    const emps = employees.filter((e) => e.companyId === c.id);
+    const val = emps.reduce((s, e) => s + outstandingFor(e.id, currentMonth), 0);
+    return { label: c.name.split(" ")[0], value: Math.max(val, 0), display: inr(Math.max(val, 0)) };
+  });
+
+  const empByCompany = companies.map((c, i) => ({ label: c.name, value: employees.filter((e) => e.companyId === c.id).length, color: CHART_COLORS[i % CHART_COLORS.length] }));
+
+  const grossTrend = months.map((m) => ({ label: m.label.split(" ")[0], value: employees.reduce((s, e) => s + grossFor(e.id, m.key).gross, 0) }));
+  const totalGrossCurrent = employees.reduce((s, e) => s + grossFor(e.id, currentMonth).gross, 0);
+
+  if (companies.length === 0) {
+    return (
+      <div className="text-center py-24">
+        <p className="text-slate-500 mb-4">No companies yet. Add your first company to get started.</p>
+        <button onClick={() => navigate("companies")} className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white">
+          <Icon name="plus" size={16} /> Add Company
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-xl font-bold text-slate-800">Dashboard</h1>
+        <p className="text-sm text-slate-400 mt-0.5">Overview for {months[months.length - 1].label}</p>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard icon="building" label="Total Companies" value={companies.length} tone="indigo" onClick={() => navigate("companies")} />
+        <StatCard icon="users" label="Total Employees" value={employees.length} tone="sky" onClick={() => navigate("employees")} />
+        <StatCard icon="wallet" label="Total Advances" value={inr(totalAdvancesAll)} tone="amber" />
+        <StatCard icon="receipt" label="Outstanding Salary" value={inr(totalOutstanding)} tone="rose" />
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-700">Gross Salary Trend</h3>
+              <p className="text-xs text-slate-400">All companies combined</p>
+            </div>
+            <Badge tone="indigo">{inr(totalGrossCurrent)} this month</Badge>
+          </div>
+          <MiniLineChart data={grossTrend.map((d) => ({ ...d, display: inr(d.value) }))} />
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+          <h3 className="text-sm font-semibold text-slate-700 mb-1">Employees by Company</h3>
+          <p className="text-xs text-slate-400 mb-4">Workforce distribution</p>
+          <LegendBars data={empByCompany} />
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+        <h3 className="text-sm font-semibold text-slate-700 mb-4">Outstanding Salary by Company (this month)</h3>
+        <MiniBarChart data={outstandingByCompany} color="#f59e0b" />
+      </div>
+    </div>
+  );
+}
